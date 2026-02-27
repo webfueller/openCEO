@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenCEO Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css?v=3" />
+</head>
+<body>
+  <!-- Header -->
+  <header class="header">
+    <div class="header-left">
+      <span class="logo">⚡ OpenCEO</span>
+      <span class="company-name" id="companyName">–</span>
+      <span class="badge" id="statusBadge">Idle</span>
+    </div>
+    <div class="header-controls">
+      <button class="btn btn-green"  id="btnStart"  onclick="control('start')">Start</button>
+      <button class="btn btn-yellow" id="btnPause"  onclick="control('pause')">Pause</button>
+      <button class="btn btn-yellow" id="btnResume" onclick="control('resume')" style="display:none">Resume</button>
+      <button class="btn btn-red"    id="btnStop"   onclick="control('stop')">Stop</button>
+      <button class="btn btn-gray"   id="btnReset"  onclick="confirmReset()">Reset</button>
+    </div>
+  </header>
+
+  <!-- Mission bar — the idea tweet -->
+  <div class="mission-bar" id="missionBar">
+    <div class="mission-inner">
+      <span class="mission-icon">💡</span>
+      <!-- Editable mode (when stopped) -->
+      <div class="mission-compose" id="missionCompose">
+        <input
+          type="text"
+          id="ideaDirection"
+          maxlength="100"
+          placeholder="What are you building? Describe your idea in one line…"
+          oninput="updateIdeaCounter()"
+          onkeydown="if(event.key==='Enter') control('start')"
+        />
+        <span class="mission-counter" id="ideaCounter">0/100</span>
+        <button class="mission-btn-save" onclick="saveCurrentIdea()" title="Save idea">Save</button>
+        <div class="mission-history" id="missionHistory" style="display:none">
+          <select id="savedIdeasDropdown" onchange="restoreIdea(this.value)">
+            <option value="">History</option>
+          </select>
+        </div>
+      </div>
+      <!-- Display mode (when running/paused) -->
+      <div class="mission-display" id="missionDisplay" style="display:none">
+        <span class="mission-text" id="missionText"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- Sidebar -->
+    <nav class="sidebar">
+<a class="nav-item active" data-section="feed"     onclick="showSection('feed')">📡 Live Feed</a>
+      <a class="nav-item"        data-section="overview" onclick="showSection('overview')">🏢 Overview</a>
+      <a class="nav-item"        data-section="files"    onclick="showSection('files')">📁 Files</a>
+      <a class="nav-item"        data-section="memory"   onclick="showSection('memory')">🧠 Memory</a>
+      <a class="nav-item"        data-section="metrics"  onclick="showSection('metrics')">📊 Metrics</a>
+      <a class="nav-item"        data-section="settings" onclick="showSection('settings')">⚙️ Settings</a>
+    </nav>
+
+    <!-- Main -->
+    <main class="main">
+
+      <!-- Live Feed -->
+      <section id="section-feed" class="section active">
+        <div class="section-header">
+          <h2>Live Feed</h2>
+          <label class="toggle-label">
+            <input type="checkbox" id="autoScroll" checked /> Auto-scroll
+          </label>
+        </div>
+        <div class="feed-container" id="feedContainer"></div>
+      </section>
+
+      <!-- Overview -->
+      <section id="section-overview" class="section">
+        <div class="section-header"><h2>Company Overview</h2></div>
+        <div class="overview-grid">
+          <div class="card">
+            <div class="card-label">Company</div>
+            <div class="card-value" id="ovName">–</div>
+          </div>
+          <div class="card">
+            <div class="card-label">Status</div>
+            <div class="card-value" id="ovStatus">–</div>
+          </div>
+          <div class="card">
+            <div class="card-label">Age</div>
+            <div class="card-value" id="ovAge">–</div>
+          </div>
+          <div class="card">
+            <div class="card-label">Steps</div>
+            <div class="card-value" id="ovSteps">0</div>
+          </div>
+        </div>
+        <div class="card pitch-card">
+          <div class="card-label">Pitch</div>
+          <div class="card-value pitch-text" id="ovPitch">Not set yet</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Revenue</div>
+          <div class="card-value" id="ovRevenue">$0.00</div>
+        </div>
+      </section>
+
+      <!-- Files -->
+      <section id="section-files" class="section">
+        <div class="section-header">
+          <h2>Workspace Files</h2>
+          <button class="btn btn-gray small" onclick="loadFiles()">Refresh</button>
+        </div>
+        <div class="files-layout">
+          <div class="file-tree" id="fileTree"><span class="muted">Loading...</span></div>
+          <div class="file-viewer">
+            <div class="file-viewer-path" id="fileViewerPath"></div>
+            <pre class="file-viewer-content" id="fileViewerContent"><span class="muted">Select a file to view its contents.</span></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- Memory -->
+      <section id="section-memory" class="section">
+        <div class="section-header"><h2>Agent Memory</h2></div>
+        <div id="memoryContainer" class="memory-list"><span class="muted">No memories yet.</span></div>
+      </section>
+
+      <!-- Metrics -->
+      <section id="section-metrics" class="section">
+        <div class="section-header"><h2>Metrics</h2></div>
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-label">Page Views</div>
+            <div class="metric-value" id="mViews">0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Signups</div>
+            <div class="metric-value" id="mSignups">0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Conversions</div>
+            <div class="metric-value" id="mConversions">0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Revenue</div>
+            <div class="metric-value" id="mRevenue">$0.00</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">API Calls</div>
+            <div class="metric-value" id="mApiCalls">0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Steps Done</div>
+            <div class="metric-value" id="mSteps">0</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Settings -->
+      <section id="section-settings" class="section">
+        <div class="section-header"><h2>Settings</h2></div>
+        <div class="settings-form">
+          <div class="auth-status" id="authStatus"></div>
+          <div class="form-row">
+            <label>API Key</label>
+            <input type="password" id="cfgApiKey" placeholder="sk-ant-... (leave blank to keep current)" autocomplete="off" />
+          </div>
+          <div class="form-row">
+            <label>Auth Mode</label>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-gray small" id="btnUseSubscription" onclick="useClaudeSubscription()" title="Auto-detect Claude subscription token from this machine">
+                ⚡ Auto-detect Subscription
+              </button>
+              <button class="btn btn-gray small" id="btnRefreshSession" onclick="refreshSession()" title="Refresh expired OAuth session using Claude CLI">
+                🔄 Refresh Session
+              </button>
+            </div>
+          </div>
+          <div class="form-row">
+            <label>Model</label>
+            <select id="cfgModel">
+              <option value="claude-sonnet-4-6">claude-sonnet-4-6 (Recommended for subscription)</option>
+              <option value="claude-opus-4-6">claude-opus-4-6 (Best quality, lower rate limits)</option>
+              <option value="claude-haiku-4-5-20251001">claude-haiku-4-5 (Fastest, cheapest)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>Risk Level</label>
+            <select id="cfgRisk">
+              <option value="low">Low</option>
+              <option value="medium" selected>Medium</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>Max Steps</label>
+            <input type="number" id="cfgMaxSteps" value="100" min="1" max="1000" />
+          </div>
+          <div class="form-row">
+            <label>Step Delay (s)</label>
+            <input type="number" id="cfgDelay" value="5" min="0" max="120" />
+          </div>
+          <div class="form-row">
+            <label>Budget Limit ($)</label>
+            <input type="number" id="cfgBudget" value="10.00" min="0" step="0.50" />
+          </div>
+          <button class="btn btn-green" onclick="saveSettings()">Save Settings</button>
+          <span class="save-msg" id="saveMsg"></span>
+        </div>
+        <div class="settings-divider"></div>
+        <div class="settings-form">
+          <h3 style="font-size:13px; margin-bottom:10px;">Git Configuration</h3>
+          <div class="form-row">
+            <label>Remote URL</label>
+            <input type="text" id="cfgGitRemote" placeholder="https://github.com/user/repo.git" />
+          </div>
+          <div class="form-row">
+            <label>Username</label>
+            <input type="text" id="cfgGitUsername" placeholder="git username" autocomplete="off" />
+          </div>
+          <div class="form-row">
+            <label>Email</label>
+            <input type="email" id="cfgGitEmail" placeholder="git commit email" autocomplete="off" />
+          </div>
+          <button class="btn btn-green" onclick="saveGitSettings()">Save Git Settings</button>
+          <span class="save-msg" id="saveGitMsg"></span>
+        </div>
+        <div class="settings-divider"></div>
+        <div class="settings-info">
+          <h3>About OpenCEO</h3>
+          <p>OpenCEO is an open-source autonomous AI startup runner. It uses Claude to independently research ideas, build products, and iterate — all locally on your machine.</p>
+          <p class="muted">API keys are stored locally. No telemetry is sent.</p>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Status bar -->
+  <footer class="statusbar">
+    <span id="sbControl">Stopped</span>
+    <span class="sep">|</span>
+    <span id="sbWs">Connecting...</span>
+    <span class="sep">|</span>
+    <span id="sbTime"></span>
+  </footer>
+
+  <script src="/static/app.js?v=3"></script>
+</body>
+</html>
